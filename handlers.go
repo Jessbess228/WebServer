@@ -17,7 +17,6 @@ func getAllHandler(w http.ResponseWriter, r *http.Request) {
 func postEventHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, span := tracer.Start(r.Context(), "postEvent")
 	defer span.End()
-	_ = ctx
 
 	var event Event
 
@@ -26,6 +25,7 @@ func postEventHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	eventQueue <- event
+	eventQueueDepth.Add(ctx, 1)
 	span.AddEvent("event enqueued")
 
 }
@@ -35,6 +35,8 @@ func tracingHandler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, span := tracer.Start(r.Context(), r.Method+" "+r.URL.Path)
 		defer span.End()
+		// for metrics
+		apiCounter.Add(r.Context(), 1)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

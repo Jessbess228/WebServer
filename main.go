@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 )
@@ -24,11 +25,13 @@ func main() {
 	// TO DO: for /puppies use a propagator as then the server calls another HTTP API and that API should show as a child span
 
 	setUpTracer()
+	setUpMetrics()
 	http.ListenAndServe(port, tracingHandler(loggingHandler(authHandler(mux))))
 
 }
 func processEvents() {
 	for event := range eventQueue { //dequeue
 		fmt.Printf("Processing event: Name: %s Data: %s\n", event.Name, event.Data)
+		eventQueueDepth.Add(context.Background(), -1)
 	}
 }
