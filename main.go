@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 )
@@ -20,32 +19,15 @@ func main() {
 
 	fmt.Println("Server starting on port", port)
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /", h1)
-	mux.HandleFunc("POST /events", h2)
+	mux.HandleFunc("GET /", getAllHandler)
+	mux.HandleFunc("POST /events", postEventHandler)
 
-	http.ListenAndServe(port, mux)
+	setUpTracer()
+	http.ListenAndServe(port, tracingHandler(loggingHandler(authHandler(mux))))
 
 }
 func processEvents() {
 	for event := range eventQueue { //dequeue
 		fmt.Printf("Processing event: Name: %s Data: %s\n", event.Name, event.Data)
 	}
-}
-
-func h1(w http.ResponseWriter, r *http.Request) {
-	w.Write([]byte("Hello, you got here from a GET request"))
-}
-
-func h2(w http.ResponseWriter, r *http.Request) {
-
-	// New Event object holds values from r.Body
-	var event Event
-
-	if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
-		http.Error(w, "Invalid JSON", http.StatusBadRequest)
-		return
-	}
-	eventQueue <- event // enqueue
-	fmt.Fprintf(w, "Received event: Name: %s Data: %s", event.Name, event.Data)
-
 }
