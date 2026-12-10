@@ -21,6 +21,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /", getAllHandler)
 	mux.HandleFunc("POST /events", postEventHandler)
+	// TO DO: for /puppies use a propagator as then the server calls another HTTP API and that API should show as a child span
 
 	setUpTracer()
 	http.ListenAndServe(port, tracingHandler(loggingHandler(authHandler(mux))))

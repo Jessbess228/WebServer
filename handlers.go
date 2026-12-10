@@ -2,8 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
-	"log"
 	"net/http"
 )
 
@@ -27,8 +25,8 @@ func postEventHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
-	eventQueue <- event // enqueue
-	fmt.Fprintf(w, "Received event: Name: %s Data: %s", event.Name, event.Data)
+	eventQueue <- event
+	span.AddEvent("event enqueued")
 
 }
 
@@ -45,10 +43,10 @@ func tracingHandler(next http.Handler) http.Handler {
 func loggingHandler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, span := tracer.Start(r.Context(), "logging")
-		log.Printf("started %s %s", r.Method, r.URL.Path)
 		defer span.End()
+		span.AddEvent("started " + r.Method + " " + r.URL.Path)
 		next.ServeHTTP(w, r.WithContext(ctx))
-		log.Printf("finished %s %s", r.Method, r.URL.Path)
+		span.AddEvent("finished " + r.Method + " " + r.URL.Path)
 	})
 }
 
