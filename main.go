@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/http"
 )
 
@@ -24,8 +25,14 @@ func main() {
 	mux.HandleFunc("POST /events", postEventHandler)
 	// TO DO: for /puppies use a propagator as then the server calls another HTTP API and that API should show as a child span
 
-	setUpTracer()
-	setUpMetrics()
+	ctx := context.Background()
+	setUpTracer(ctx)
+	mp := setUpMetrics(ctx)
+	defer func() {
+		if err := mp.Shutdown(ctx); err != nil {
+			log.Println(err)
+		}
+	}()
 	http.ListenAndServe(port, tracingHandler(loggingHandler(authHandler(mux))))
 
 }

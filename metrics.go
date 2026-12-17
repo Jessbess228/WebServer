@@ -2,11 +2,10 @@ package main
 
 import (
 	"context"
-	"log"
 	"time"
 
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/exporters/stdout/stdoutmetric"
+	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	otelmetric "go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
@@ -18,24 +17,17 @@ var (
 	eventQueueDepth otelmetric.Int64UpDownCounter
 )
 
-func setUpMetrics() {
+func setUpMetrics(ctx context.Context) *sdkmetric.MeterProvider {
 
 	res, err := newResource()
 	if err != nil {
 		panic(err)
 	}
 
-	meterProvider, err := newMeterProvider(res)
+	meterProvider, err := newMeterProvider(ctx, res)
 	if err != nil {
 		panic(err)
 	}
-
-	// Handle shutdown properly so nothing leaks.
-	defer func() {
-		if err := meterProvider.Shutdown(context.Background()); err != nil {
-			log.Println(err)
-		}
-	}()
 
 	otel.SetMeterProvider(meterProvider)
 	meter := otel.Meter("example.io/package/name")
@@ -54,6 +46,7 @@ func setUpMetrics() {
 	if err != nil {
 		panic(err)
 	}
+	return meterProvider
 }
 
 func newResource() (*resource.Resource, error) {
@@ -67,8 +60,12 @@ func newResource() (*resource.Resource, error) {
 	)
 }
 
-func newMeterProvider(res *resource.Resource) (*sdkmetric.MeterProvider, error) {
-	metricExporter, err := stdoutmetric.New()
+func newMeterProvider(ctx context.Context, res *resource.Resource) (*sdkmetric.MeterProvider, error) {
+	metricExporter, err := otlpmetrichttp.New(ctx,
+		otlpmetrichttp.WithEndpoint("localhost:9090"),
+		otlpmetrichttp.WithInsecure(),
+		otlpmetrichttp.WithURLPath("/api/v1/otlp/v1/metrics"),
+	)
 	if err != nil {
 		return nil, err
 	}

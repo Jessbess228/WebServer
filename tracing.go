@@ -5,7 +5,7 @@ import (
 	"log"
 
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/exporters/stdout/stdouttrace"
+	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
@@ -14,23 +14,24 @@ import (
 
 var tracer trace.Tracer
 
-func setUpTracer() {
-	ctx := context.Background()
-	exp, err := stdouttrace.New()
+func setUpTracer(ctx context.Context) *sdktrace.TracerProvider {
+	traceExporter, err := otlptracehttp.New(
+		ctx,
+		otlptracehttp.WithEndpoint("localhost:4318"),
+		otlptracehttp.WithInsecure(),
+	)
+
 	if err != nil {
-		log.Fatalf("failed to initialize exporter: %v", err)
+		log.Fatalf("failed to initialize traceExporter: %v", err)
 	}
 
-	// Create a new tracer provider with a batch span processor and the given exporter.
-	tp := newTracerProvider(exp)
-
-	// Handle shutdown properly so nothing leaks.
-	defer func() { _ = tp.Shutdown(ctx) }()
-
+	// Create a new tracer provider with a batch span processor and the given traceExporterorter.
+	tp := newTracerProvider(traceExporter)
 	otel.SetTracerProvider(tp)
 
 	// Finally, set the tracer that can be used for this package.
 	tracer = tp.Tracer("example.io/package/name")
+	return tp
 }
 
 func newTracerProvider(exp sdktrace.SpanExporter) *sdktrace.TracerProvider {
